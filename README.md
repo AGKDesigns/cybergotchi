@@ -56,8 +56,12 @@ Plug in USB, **then switch off and on again**. The CHARGING popup confirms it.
 If USB is plugged in while the board is already running on battery, it does
 not charge (tested with a Mac USB-C port and a plain USB-A wall charger: the
 battery voltage does not move). The charger only starts when USB power is
-there before the battery is connected. Being looked into for the next
-revision.
+there before the battery is connected.
+
+We think a small hardware tweak on the board (a jumper wire or similar
+around the power-path circuit) could fix this, so it charges whenever it's
+plugged in. **That is untested so far.** Until it's tried and written up
+here, use the switch-off-and-on routine above.
 
 ## Repository
 
