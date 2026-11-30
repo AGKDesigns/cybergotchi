@@ -4,6 +4,8 @@
 // opens three big choices: FOOD, PLAY, BATH. The moon puts Fluffy to bed.
 // When Fluffy wants something, the thing appears in a thought bubble.
 // Fluffy never dies; ignored, it just gets sad until someone cares.
+// Fluffy has two homes: the neon city and a cosy cat cafe. The button at
+// the bottom right (a mug, or a house) takes Fluffy to the other one.
 // While the board is switched off, Fluffy is frozen.
 #pragma once
 
@@ -26,6 +28,9 @@ bool wantsAttention = false;          // a need came up: show Fluffy, not the cl
 uint32_t nightWokenAt = 0;
 uint32_t napAt = 0;                   // when a daytime nap started, 0 = not napping
 float napFrom = 0;                    // energy when it started
+uint8_t place = 0;                    // 0 the city, 1 the cat cafe
+uint32_t travelAt = 0;                // when a trip started, 0 = not travelling
+const uint32_t TRAVEL_MS = 900;       // fade out, change place, fade in
 
 // layout
 const int CAT_CX = 120;
@@ -33,6 +38,7 @@ const int PAW_X = 120, PAW_Y = 206, PAW_R = 24;
 const int MOON_X = 58, MOON_Y = 62, MOON_R = 20;
 const int MENU_Y = 118, MENU_R = 32;
 const int MENU_X[3] = {50, 120, 190};
+const int TRAVEL_X = 186, TRAVEL_Y = 180, TRAVEL_R = 18;
 
 struct P { float x, y, vx, vy; int life; uint8_t kind; };   // 0 heart 1 bubble 2 z 3 sparkle 4 crumb
 P parts[40]; int nParts = 0;
@@ -51,9 +57,10 @@ void begin() {
   food = prefs.getFloat("ff", 70); fun = prefs.getFloat("fu", 70);
   energy = prefs.getFloat("fe", 80); clean = prefs.getFloat("fc", 100);
   nextMess = millis() + 15 * 60000UL + random(20 * 60000UL);
+  place = prefs.getUChar("fp", 0) ? 1 : 0;
 }
 void setMode(Mode m) { mode = m; modeAt = millis(); }
-bool busy() { return mode == MENU || mode == BATH || mode == PLAYING || mode == EATING; }
+bool busy() { return mode == MENU || mode == BATH || mode == PLAYING || mode == EATING || travelAt; }
 
 // 0..4 hearts for how Fluffy is doing overall
 int hearts() { return (int)((food + fun + energy + clean) / 4 / 100 * 4 + 0.5f); }
@@ -154,6 +161,13 @@ void playDone(int stars);   // from the star game
 
 void handleInput() {
   uint32_t now = millis();
+  static bool swapped = false;
+  if (serialTravel && mode == NORMAL && !travelAt) { serialTravel = false; travelAt = now; }
+  if (travelAt) {                         // on the way: change place halfway, through the dark
+    if (!swapped && now - travelAt > TRAVEL_MS / 2) { swapped = true; place ^= 1; prefs.putUChar("fp", place); }
+    if (now - travelAt > TRAVEL_MS) { travelAt = 0; swapped = false; }
+    return;
+  }
   if (mode == SLEEPING) {
     if (in.tap && (near(in.tx, in.ty, MOON_X, MOON_Y, MOON_R + 10) || onCat(in.tx, in.ty))) wake();
     return;
@@ -187,6 +201,7 @@ void handleInput() {
 
   // NORMAL
   if (in.tap) {
+    if (near(in.tx, in.ty, TRAVEL_X, TRAVEL_Y, TRAVEL_R + 8)) { travelAt = now; happyUntil = now + 700; return; }
     if (near(in.tx, in.ty, PAW_X, PAW_Y, PAW_R + 10)) { setMode(MENU); return; }
     if (near(in.tx, in.ty, MOON_X, MOON_Y, MOON_R + 10)) { sleepNow(); return; }
     if (onCat(in.tx, in.ty)) { pat(in.tx, in.ty, true); return; }
@@ -260,12 +275,17 @@ void drawButtons(uint32_t t) {
   // paw: opens the menu, and pulses when Fluffy wants something
   bool wants = need() != NONE;
   float sc = wants ? 1.0f + 0.08f * sinf(t / 180.0f) : 1.0f;
-  if (wants) gfx->fillCircle(PAW_X, PAW_Y, 27, dim(MAGENTA, 50 + 40 * sinf(t / 180.0f)));
+  if (wants) gfx->fillCircle(PAW_X, PAW_Y, 27, dim(place ? cafe::ORANGE : MAGENTA, 50 + 40 * sinf(t / 180.0f)));
   drawSpriteScaled(IC_PAW_L, PAW_X, PAW_Y, sc);
   // moon: bedtime
-  gfx->fillCircle(MOON_X, MOON_Y, MOON_R, RGB(24, 20, 40));
+  gfx->fillCircle(MOON_X, MOON_Y, MOON_R, place ? RGB(60, 26, 30) : RGB(24, 20, 40));
   glowRing(MOON_X, MOON_Y, MOON_R, mode == SLEEPING ? WHITE_ : dim(YELLOW, 200));
   drawSpriteScaled(IC_MOON_L, MOON_X, MOON_Y, 0.62f);
+  // travel: shows where you can go
+  if (mode == SLEEPING) return;
+  gfx->fillCircle(TRAVEL_X, TRAVEL_Y, TRAVEL_R, place ? RGB(60, 26, 30) : RGB(24, 20, 40));
+  glowRing(TRAVEL_X, TRAVEL_Y, TRAVEL_R, place ? dim(cafe::CREAM, 220) : dim(cafe::AMBER, 230));
+  if (place) cafe::iconHouse(TRAVEL_X, TRAVEL_Y + 1); else cafe::iconCup(TRAVEL_X - 1, TRAVEL_Y + 2);
 }
 
 void darken() {
@@ -275,11 +295,12 @@ void darken() {
 
 void drawMenu(uint32_t t) {
   darken();
-  const uint16_t col[3] = {CYAN, MAGENTA, YELLOW};
+  const uint16_t neon[3] = {CYAN, MAGENTA, YELLOW}, warm[3] = {cafe::AMBER, cafe::BERRY, cafe::TEAL};
+  const uint16_t *col = place ? warm : neon;
   const Sprite *ic[3] = {&IC_BOWL_L, &IC_BALL_L, &IC_DUCK_L};
   for (int i = 0; i < 3; i++) {
     int y = MENU_Y + sinf(t / 300.0f + i) * 3;
-    gfx->fillCircle(MENU_X[i], y, MENU_R, RGB(18, 12, 40));
+    gfx->fillCircle(MENU_X[i], y, MENU_R, place ? RGB(44, 20, 22) : RGB(18, 12, 40));
     glowRing(MENU_X[i], y, MENU_R, col[i]);
     drawSpriteC(*ic[i], MENU_X[i], y);
   }
@@ -299,7 +320,7 @@ void draw(uint32_t t) {
   handleInput();
   if (mode == PLAYING) return;            // the star game draws itself
 
-  drawCity(t, mode == SLEEPING);
+  if (place) cafe::draw(t); else drawCity(t, mode == SLEEPING);
   drawCat(t);
   if (mode == EATING && random(100) < 20) spawn(CAT_CX + rnd(-10, 10), CAT_BOTTOM - 40, rnd(-1.5f, 1.5f), rnd(-2, -0.5f), 20, 4);
   if (mode == SLEEPING && random(100) < 2) spawn(CAT_CX + 40, CAT_BOTTOM - 90, 0.4f, -0.6f, 70, 2);
@@ -318,6 +339,14 @@ void draw(uint32_t t) {
       char buf[8]; snprintf(buf, sizeof buf, "%d", left);
       glowText(buf, 120, 44, 3, YELLOW);
     }
+  }
+  if (travelAt) {                         // fade to dark and back
+    uint32_t e = t - travelAt, half = TRAVEL_MS / 2;
+    int k = e < half ? e * 5 / half : e < TRAVEL_MS ? (TRAVEL_MS - e) * 5 / half : 0;   // 0..4, 4 = black
+    static const uint16_t MASK[4] = {0xFFFF, 0x7BEF, 0x39E7, 0x18E3};
+    uint16_t *fb = gfx->getFramebuffer();
+    if (k >= 4) memset(fb, 0, 240 * 240 * 2);
+    else if (k > 0) for (int i = 0; i < 240 * 240; i++) fb[i] = (fb[i] >> k) & MASK[k];
   }
 }
 

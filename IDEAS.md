@@ -4,8 +4,10 @@
 
 - **A cat cafe.** Requested by the kid this was built for: Fluffy should also
   have a home in a cat cafe, so you can move between places (home, the cat
-  cafe, maybe more later). Each place would need its own background, and
-  possibly its own things to do there.
+  cafe, maybe more later). **Started:** the cafe and the travel button are
+  in; the cafe is drawn in code until the art is generated (prompts in
+  art/PROMPTS.md). Still to do: things that only happen at the cafe, like
+  cake and milk on the menu, or other cats to visit.
 
 ## Hardware (next revision)
 

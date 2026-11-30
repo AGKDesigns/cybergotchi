@@ -14,6 +14,7 @@
 #include "neon_gfx.h"
 #include "net.h"
 #include "pixel.h"
+#include "cafe.h"
 #include "fluffy.h"
 #include "stars.h"
 #include "face_clock.h"

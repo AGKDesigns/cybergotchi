@@ -25,6 +25,8 @@ ICON_SIZES = {"L": 48, "S": 20}
 WEATHER = ("weather.png", 4, 2, ["SUN", "NIGHT", "PARTLY", "CLOUDY", "RAIN", "STORM", "SNOW", "FOG"])
 WEATHER_SIZE = 72
 BG = "city_night.png"
+CAFE_BG = "cafe.png"                              # optional: until it exists, the firmware draws the cafe
+CAFE_ICONS = ("cafe_icons.png", 4, 1, ["CUP", "HOUSE", "CAKE", "MILK"])   # optional too
 
 
 def cut_cells(img, cols, rows):
@@ -135,6 +137,22 @@ def main():
 
     bg = Image.open(RAW / BG).convert("RGBA").resize((240, 240), Image.BOX)
     parts.append(c_array("BG_CITY", bg))
+
+    if (RAW / CAFE_BG).exists():
+        cafe = Image.open(RAW / CAFE_BG).convert("RGBA").resize((240, 240), Image.BOX)
+        parts.append("#define HAVE_BG_CAFE 1\n" + c_array("BG_CAFE", cafe))
+        print("cafe background: yes")
+    sheet, cols, rows, names = CAFE_ICONS
+    if (RAW / sheet).exists():
+        parts.append("#define HAVE_CAFE_ICONS 1\n")
+        for name, cell in zip(names, cut_cells(Image.open(RAW / sheet), cols, rows)):
+            cut = knock_out_background(cell)
+            cut = cut.crop(bbox_alpha(cut))
+            for suffix, size in ICON_SIZES.items():
+                f = shrink(cut, size / max(cut.size))
+                parts.append(c_array(f"IC_{name}_{suffix}", f))
+                if suffix == "L": preview.append(f)
+        print("cafe icons: yes")
 
     OUT.write_text("\n".join(parts))
     print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB)")
