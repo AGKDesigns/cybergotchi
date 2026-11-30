@@ -35,6 +35,8 @@ lose at.
    ESP32-S3-Touch-LCD-1.28, a 300 mAh LiPo and a mini slide switch.
 2. **Case:** print the three parts in [case/stl](case/stl) and follow
    [case/README.md](case/README.md) for assembly.
+   Designing your own? [Tips from building this one](case/README.md#designing-your-own-case):
+   board sizes, what caught us out, and how it all fits.
 3. **Firmware:**
 
    ```
