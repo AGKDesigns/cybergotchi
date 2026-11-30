@@ -209,12 +209,15 @@ void batteryUpdate() {
 
   if (!bootChecked && now > 6000) {
     bootChecked = true;
-    if (savedV > 0 && vFast > savedV + 0.08f) setUsb(true, "boot: 80mV over saved");
+    // at the charger's level (4.13 V+) when the battery was lower last time, or well above it
+    if (savedV > 0 && vFast >= 4.13f && savedV < 4.10f) setUsb(true, "boot: at charger level");
+    else if (savedV > 0 && vFast > savedV + 0.06f) setUsb(true, "boot: 60mV over saved");
     else if (!onUsb) { usbWhy = "boot: near saved V"; usbWhyMs = now; }
   }
   if (!onUsb && bootChecked && now - lastSaveMs > 60000) {
     lastSaveMs = now;
-    if (allowSave || vFast < savedV) { savedV = vFast; prefs.putFloat("v", vFast); allowSave = false; }
+    // never save the charger's level: if USB was missed, that would hide it next boot too
+    if ((allowSave || vFast < savedV) && vFast < 4.12f) { savedV = vFast; prefs.putFloat("v", vFast); allowSave = false; }
   }
   if (!onUsb && bootChecked) lastBattPct = voltsToPct(vFast);
 
