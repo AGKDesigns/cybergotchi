@@ -251,7 +251,8 @@ int  battPct() { return onUsb ? (lastBattPct >= 0 ? lastBattPct : 100) : voltsTo
 
 bool timeSynced = false;
 bool serialTravel = false;        // C over serial: Fluffy goes to the other place
-bool serialDiag = false;          // D over serial: toggle the diagnostics page
+bool serialDiag = false;
+bool serialFluffy = false;        // F over serial: show Fluffy's screen          // D over serial: toggle the diagnostics page
 
 void setClock(time_t t) {
   struct timeval tv = {t, 0};
@@ -279,6 +280,7 @@ void clockUpdate() {
       }
       if (n == 1 && buf[0] == 'D') serialDiag = true;
       if (n == 1 && buf[0] == 'C') serialTravel = true;
+      if (n == 1 && buf[0] == 'F') serialFluffy = true;
       if (n == 1 && buf[0] == 'S') {          // screenshot: the last frame, raw RGB565
         Serial.print("SHOT\n"); Serial.flush();
         Serial.write((const uint8_t *)gfx->getFramebuffer(), 240 * 240 * 2); Serial.flush();
