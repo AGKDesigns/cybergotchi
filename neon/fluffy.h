@@ -224,21 +224,28 @@ void drawCity(uint32_t t, bool night) {
     }
 }
 
+// in the cafe Fluffy has a cosy look, once that art exists
+#ifdef HAVE_CAFE_FLUFFY
+#define FL(n) (fluffy::place ? ::FLC_##n : ::FL_##n)
+#else
+#define FL(n) ::FL_##n
+#endif
+
 const Sprite &currentSprite(uint32_t t) {
   bool blink = t > nextBlink && t < nextBlink + 150;
   if (t > nextBlink + 150) nextBlink = t + 2200 + random(3000);
-  if (mode == SLEEPING) return (t / 1100) % 2 ? FL_SLEEP1 : FL_SLEEP2;
-  if (mode == EATING) return ((t - modeAt) / 260) % 2 ? FL_EAT1 : FL_EAT2;
-  if (mode == BATH) return (t / 450) % 2 ? FL_BATH1 : FL_BATH2;
-  if (t < lovedUntil) return FL_LOVE;
-  if (t < happyUntil) return FL_HAPPY;
-  if (food < 15 || fun < 15) return FL_SAD;
-  if (energy < 25) return FL_SLEEPY;
-  if (food < 35) return FL_HUNGRY;
-  if (clean < 45) return blink ? FL_BLINK : FL_DIRTY;
-  if (blink) return FL_BLINK;
-  if (fun > 60 && (t / 1000) % 12 == 0) return FL_CALM;    // a contented moment now and then
-  return FL_IDLE;
+  if (mode == SLEEPING) return (t / 1100) % 2 ? FL(SLEEP1) : FL(SLEEP2);
+  if (mode == EATING) return ((t - modeAt) / 260) % 2 ? FL(EAT1) : FL(EAT2);
+  if (mode == BATH) return (t / 450) % 2 ? FL(BATH1) : FL(BATH2);
+  if (t < lovedUntil) return FL(LOVE);
+  if (t < happyUntil) return FL(HAPPY);
+  if (food < 15 || fun < 15) return FL(SAD);
+  if (energy < 25) return FL(SLEEPY);
+  if (food < 35) return FL(HUNGRY);
+  if (clean < 45) return blink ? FL(BLINK) : FL(DIRTY);
+  if (blink) return FL(BLINK);
+  if (fun > 60 && (t / 1000) % 12 == 0) return FL(CALM);    // a contented moment now and then
+  return FL(IDLE);
 }
 
 // play and bath get a thought bubble; hungry and sleepy frames show it themselves

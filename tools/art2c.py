@@ -20,6 +20,8 @@ KEY = 0x0000                       # transparent
 FLUFFY = [("fluffy_moods.png", ["IDLE", "BLINK", "HAPPY", "LOVE", "HUNGRY", "SLEEPY", "SAD", "CALM"]),
           ("fluffy_actions.png", ["EAT1", "EAT2", "SLEEP1", "SLEEP2", "BATH1", "BATH2", "JUMP", "DIRTY"])]
 FLUFFY_SCALE = 0.29
+# optional: Fluffy's cosy look for the cat cafe, same layout as the two sheets above
+FLUFFY_CAFE = [("fluffy_cafe_moods.png", FLUFFY[0][1]), ("fluffy_cafe_actions.png", FLUFFY[1][1])]
 ICONS = ("icons.png", 4, 3, ["FISH", "BOWL", "BALL", "DUCK", "BUBBLE", "MOON", "ZZZ", "PAW", "HEART", "STAR", "MUD", "THOUGHT"])
 ICON_SIZES = {"L": 48, "S": 20}
 WEATHER = ("weather.png", 4, 2, ["SUN", "NIGHT", "PARTLY", "CLOUDY", "RAIN", "STORM", "SNOW", "FOG"])
@@ -114,6 +116,21 @@ def main():
         parts.append(c_array("FL_" + name, f))
         preview.append(f)
     print(f"Fluffy frames: {box[2] - box[0]} x {box[3] - box[1]}")
+
+    # the cafe look, scaled to stand the same height as the neon one
+    if all((RAW / sheet).exists() for sheet, _ in FLUFFY_CAFE):
+        cells = [(name, knock_out_background(cell)) for sheet, names in FLUFFY_CAFE
+                 for name, cell in zip(names, cut_cells(Image.open(RAW / sheet), 4, 2))]
+        cbox = union([bbox_alpha(shrink(c, FLUFFY_SCALE)) for _, c in cells])
+        scale = FLUFFY_SCALE * (box[3] - box[1]) / (cbox[3] - cbox[1])
+        cf = [(name, shrink(c, scale)) for name, c in cells]
+        cbox = union([bbox_alpha(f) for _, f in cf])
+        parts.append("#define HAVE_CAFE_FLUFFY 1\n")
+        for name, f in cf:
+            f = f.crop(cbox)
+            parts.append(c_array("FLC_" + name, f))
+            preview.append(f)
+        print(f"cafe Fluffy frames: {cbox[2] - cbox[0]} x {cbox[3] - cbox[1]}")
 
     # icons, two sizes, each trimmed on its own
     sheet, cols, rows, names = ICONS

@@ -46,7 +46,7 @@ void draw(uint32_t t) {
     if (x.y > 200) { x.alive = false; continue; }
     drawSpriteC(IC_STAR_S, x.x, x.y);
   }
-  drawSpriteScaled(t < fluffy::happyUntil ? FL_JUMP : FL_IDLE, catX, catY + 16, 0.6f);
+  drawSpriteScaled(t < fluffy::happyUntil ? FL(JUMP) : FL(IDLE), catX, catY + 16, 0.6f);
   fluffy::drawParts();
 
   char b[16];
