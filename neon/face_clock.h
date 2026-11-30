@@ -71,7 +71,7 @@ void draw(uint32_t t) {
   static const char *MON[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
   if (ok) snprintf(buf, sizeof buf, "%s %02d %s", DAY[tm.tm_wday], tm.tm_mday, MON[tm.tm_mon]);
   else snprintf(buf, sizeof buf, netBusy ? "SYNCING..." : "NO TIME YET");
-  glowText(buf, 120, 30, 1, ok ? MAGENTA : YELLOW);
+  glowText(buf, 120, 24, 2, ok ? MAGENTA : YELLOW);
 
   // HH:MM
   const int w = 32, h = 58, th = 7, y = haveWx ? 46 : 62;
@@ -90,7 +90,7 @@ void draw(uint32_t t) {
     drawSpriteC(ws, 82, 154 + (int)(sinf(t / 600.0f) * 2));
     degreesText(wx.temp, 160, 136, 4, wx.temp < 5 ? CYAN : wx.temp > 25 ? RGB(255, 140, 40) : WHITE_);
     snprintf(buf, sizeof buf, "%d / %d", (int)lroundf(wx.tmin), (int)lroundf(wx.tmax));
-    textC(buf, 160, 172, 1, dim(CYAN, 200));
+    textC(buf, 160, 174, 2, dim(CYAN, 220));
     glowLine(40, 192, 200, 192, dim(MAGENTA, 160));
   } else if (strlen(WEATHER_LAT) == 0) {
     textC("SET LOCATION FOR WEATHER", 120, 132, 1, dim(PURPLE, 220));

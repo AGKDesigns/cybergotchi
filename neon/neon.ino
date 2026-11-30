@@ -17,6 +17,7 @@
 #include "stars.h"
 #include "face_clock.h"
 #include "game.h"
+#include "power_popup.h"
 
 const int NSCREENS = 3;
 const char *NAMES[NSCREENS] = {"FLUFFY", "TIME", "DATA RUN"};
@@ -62,6 +63,7 @@ void loop() {
   clockUpdate();
   fluffy::tick();              // Fluffy lives on while you look at the clock
 
+  powerUpdate();
   // when Fluffy wakes the screen for something, show Fluffy
   if (fluffy::wantsAttention && blLevel < 255 && screen != 0) { screen = 0; switchedAt = millis(); }
   bool lit = backlightUpdate();
@@ -88,6 +90,7 @@ void loop() {
     if (game::state == game::PLAY) activity();      // tilting counts
   }
   drawPager(t);
+  drawPowerPopup(t);
   gfx->flush();
 
   uint32_t budget = screen == 1 ? 60 : 33;

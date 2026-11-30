@@ -148,7 +148,8 @@ float vFast = 0, vSlow = 0, savedV = 0;
 bool onUsb = false, bootChecked = false, allowSave = true;
 int lastBattPct = -1;
 uint32_t lastBatMs = 0, lastHistMs = 0, lastSaveMs = 0;
-float vHist[25]; int vHistN = 0;          // one every 5 s
+float vHist[25]; int vHistN = 0;
+float secHist[180]; int secIdx = 0, secN = 0;          // one every 5 s
 
 int voltsToPct(float v) {
   const float p[][2] = {{3.30, 0}, {3.60, 10}, {3.70, 30}, {3.78, 50},
@@ -191,6 +192,11 @@ void batteryUpdate() {
   }
   if (!onUsb && bootChecked) lastBattPct = voltsToPct(vFast);
 
+  static uint32_t lastSec = 0;
+  if (now - lastSec >= 1000) {            // 1 Hz history for the H command
+    lastSec = now;
+    secHist[secIdx] = vFast; secIdx = (secIdx + 1) % 180; if (secN < 180) secN++;
+  }
   if (now - lastHistMs >= 5000) {
     lastHistMs = now;
     if (vHistN < 25) vHist[vHistN++] = vFast;
@@ -228,10 +234,14 @@ void clockUpdate() {
     if (c == '\n' || c == '\r') {
       buf[n] = 0;
       if (n > 1 && buf[0] == 'T') { setClock((time_t)atol(buf + 1)); Serial.println("time set"); }
+      if (n == 1 && buf[0] == 'H') {
+        for (int i = 0; i < secN; i++) Serial.printf("%.3f%c", secHist[(secIdx - secN + i + 180) % 180], i % 10 == 9 ? '\n' : ' ');
+        Serial.println();
+      }
       if (n == 1 && buf[0] == 'Q') {
         struct tm t; time_t now = time(nullptr); localtime_r(&now, &t);
-        Serial.printf("time %02d:%02d:%02d synced=%d up=%lus bat=%.2fV usb=%d chg=%d pct=%d\n",
-                      t.tm_hour, t.tm_min, t.tm_sec, timeSynced, millis() / 1000, vFast, onUsb, battCharging(), battPct());
+        Serial.printf("time %02d:%02d:%02d synced=%d up=%lus bat=%.2fV usb=%d chg=%d pct=%d reset=%d\n",
+                      t.tm_hour, t.tm_min, t.tm_sec, timeSynced, millis() / 1000, vFast, onUsb, battCharging(), battPct(), (int)esp_reset_reason());
         extern String netLog; extern volatile int wifiReason;
         Serial.print(netLog);
         Serial.printf("wifi reason %d, status %d\n", wifiReason, (int)WiFi.status());

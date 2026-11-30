@@ -291,7 +291,7 @@ void draw(uint32_t t) {
   drawNeedBubble(t);
   drawHearts();
   drawButtons(t);
-  if (battPct() < 15 && !onUsb && (t / 600) % 2) textC("LOW BATTERY", 120, 40, 1, RED);
+  if (battPct() < 15 && !onUsb && (t / 600) % 2) glowText("LOW BATTERY", 120, 40, 2, RED);
   if (mode == MENU) drawMenu(t);
   if (mode == SLEEPING) {
     uint16_t *fb = gfx->getFramebuffer();
