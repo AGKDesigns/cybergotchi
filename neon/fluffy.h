@@ -13,6 +13,8 @@ namespace fluffy {
 const int BED_H = 19, BED_M = 30;          // bedtime
 const int WAKE_H = 7, WAKE_M = 0;          // morning
 const float FOOD_PER_MIN = 0.45f, FUN_PER_MIN = 0.5f, ENERGY_PER_MIN = 0.3f;
+const float NIGHT_SLEEP_PER_MIN = 3.0f;
+const uint32_t NAP_MS = 30000;              // a daytime nap always takes 30 s, then energy is full
 
 // ---- state -------------------------------------------------------------
 float food = 70, fun = 70, energy = 80, clean = 100;
@@ -22,6 +24,8 @@ uint32_t modeAt = 0, lastTick = 0, lastSave = 0, nextBlink = 0, nextMess = 0, lo
 bool nightWoken = false;
 bool wantsAttention = false;          // a need came up: show Fluffy, not the clock
 uint32_t nightWokenAt = 0;
+uint32_t napAt = 0;                   // when a daytime nap started, 0 = not napping
+float napFrom = 0;                    // energy when it started
 
 // layout
 const int CAT_CX = 120;
@@ -80,10 +84,17 @@ void tick() {
   lastTick = now;
 
   if (mode == SLEEPING) {
-    energy = clamp100(energy + 3.0f * dt);
     food = clamp100(food - 0.1f * dt);
-    // morning (or a nap that is done): wake up
-    if (!isNight() && energy >= 100) { setMode(NORMAL); happyUntil = now + 3000; }
+    if (napAt) {
+      // daytime nap: energy fills up evenly over NAP_MS, then Fluffy wakes
+      float p = (now - napAt) / (float)NAP_MS;
+      energy = clamp100(napFrom + (100 - napFrom) * (p > 1 ? 1 : p));
+      if (p >= 1) { napAt = 0; energy = 100; setMode(NORMAL); happyUntil = now + 3000; }
+    } else {
+      energy = clamp100(energy + NIGHT_SLEEP_PER_MIN * dt);
+      // morning: wake up
+      if (!isNight() && energy >= 100) { setMode(NORMAL); happyUntil = now + 3000; }
+    }
   } else if (mode != PLAYING) {
     food = clamp100(food - FOOD_PER_MIN * dt);
     energy = clamp100(energy - ENERGY_PER_MIN * dt);
@@ -121,9 +132,14 @@ void feed() {
   save();
 }
 void startBath() { setMode(BATH); }
-void sleepNow() { setMode(SLEEPING); save(); }
+void sleepNow() {
+  setMode(SLEEPING);
+  if (!isNight()) { napAt = millis(); napFrom = energy; }
+  save();
+}
 void wake() {
   setMode(NORMAL);
+  napAt = 0;
   if (isNight()) { nightWoken = true; nightWokenAt = millis(); }
 }
 void pat(int x, int y, bool burst) {
@@ -296,6 +312,12 @@ void draw(uint32_t t) {
   if (mode == SLEEPING) {
     uint16_t *fb = gfx->getFramebuffer();
     for (int i = 0; i < 240 * 240; i++) fb[i] = (fb[i] >> 1) & 0x7BEF;   // lights down
+    if (napAt) {                          // nap countdown, drawn after the dimming so it stays bright
+      uint32_t el = t - napAt;
+      int left = el >= NAP_MS ? 0 : (NAP_MS - el + 999) / 1000;
+      char buf[8]; snprintf(buf, sizeof buf, "%d", left);
+      glowText(buf, 120, 44, 3, YELLOW);
+    }
   }
 }
 
