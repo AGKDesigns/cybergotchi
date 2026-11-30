@@ -140,17 +140,19 @@ void imuUpdate() {
 }
 
 // ================================================================ battery
-// No charge-status pin: battery is on GPIO1 through 200k/100k. On USB the
-// charger alone holds the pin at ~4.14 V; a battery still charging holds it
-// lower. Plugging into a computer resets the board, so the last on-battery
-// voltage is kept in flash to compare against at boot.
+// No charge-status pin: battery is on GPIO1 through 200k/100k, and USB is
+// guessed from how that voltage moves. Plugging in lifts it 150-200 mV
+// within seconds and unplugging drops it as fast; slower drifts (the battery
+// recovering when the screen sleeps) are ignored. On USB the charger alone
+// holds the pin at ~4.14 V; a battery still charging holds it lower.
+// Plugging into a computer resets the board, so the last on-battery voltage
+// is kept in flash to compare against at boot.
 
 const float BAT_SCALE = 3.0f;
 float vFast = 0, vSlow = 0, savedV = 0;
 bool onUsb = false, bootChecked = false, allowSave = true;
 int lastBattPct = -1;
-uint32_t lastBatMs = 0, lastHistMs = 0, lastSaveMs = 0, lastLongMs = 0;
-float vHist[25]; int vHistN = 0;
+uint32_t lastBatMs = 0, lastSaveMs = 0, lastLongMs = 0;
 float secHist[180]; int secIdx = 0, secN = 0;          // one a second (H command)
 
 // for the diagnostics page: what was measured, and why each guess was made
@@ -165,8 +167,16 @@ uint8_t lastLoggedSt = 255;
 
 static void setUsb(bool on, const char *why) {
   if (on == onUsb) return;
+  if (!on) allowSave = true;
   onUsb = on; usbWhy = why; usbWhyMs = millis();
 }
+
+// The screen, the CPU and WiFi all load the battery. When that load drops
+// (screen off, WiFi done) the battery voltage springs back up a little, and
+// that must not look like a charger being plugged in.
+extern volatile bool netBusy;
+extern uint8_t blLevel;
+uint32_t loadChangeMs = 0;
 
 int voltsToPct(float v) {
   const float p[][2] = {{3.30, 0}, {3.60, 10}, {3.70, 30}, {3.78, 50},
@@ -197,11 +207,6 @@ void batteryUpdate() {
   vFast += (v - vFast) * 0.10f;
   vSlow += (v - vSlow) * 0.0017f;
 
-  bool was = onUsb;
-  if (vFast - vSlow > 0.03f) setUsb(true, "jumped 30mV over avg");
-  if (vSlow - vFast > 0.05f) setUsb(false, "fell 50mV under avg");
-  if (was && !onUsb) allowSave = true;
-
   if (!bootChecked && now > 6000) {
     bootChecked = true;
     if (savedV > 0 && vFast > savedV + 0.08f) setUsb(true, "boot: 80mV over saved");
@@ -213,20 +218,33 @@ void batteryUpdate() {
   }
   if (!onUsb && bootChecked) lastBattPct = voltsToPct(vFast);
 
+  static bool lastNet = false; static uint8_t lastBl = 255;
+  if (netBusy != lastNet || blLevel != lastBl) loadChangeMs = now;
+  lastNet = netBusy; lastBl = blLevel;
+
   static uint32_t lastSec = 0;
-  if (now - lastSec >= 1000) {            // 1 Hz history for the H command
+  if (now - lastSec >= 1000) {            // 1 Hz history (H command, and the step test)
     lastSec = now;
     secHist[secIdx] = vFast; secIdx = (secIdx + 1) % 180; if (secN < 180) secN++;
-  }
-  if (now - lastHistMs >= 5000) {
-    lastHistMs = now;
-    if (vHistN < 25) vHist[vHistN++] = vFast;
-    else { memmove(vHist, vHist + 1, 24 * sizeof(float)); vHist[24] = vFast; }
-    if (vHistN == 25 && vHist[24] - vHist[0] > 0.015f) setUsb(true, "rose 15mV in 2 min");   // on battery it only falls
+    // Plugging in lifts the battery pin 150-200 mV within seconds, and
+    // unplugging drops it as fast. Only a step that big counts, and not just
+    // after the load changed.
+    if (bootChecked && secN > 6) {
+      float d = secHist[(secIdx - 1 + 180) % 180] - secHist[(secIdx - 7 + 180) % 180];
+      bool quiet = !netBusy && now - loadChangeMs > 8000;
+      if (d > 0.06f && quiet) setUsb(true, "jumped 60mV in 6s");
+      if (d < -0.06f && (quiet || d < -0.12f)) setUsb(false, "dropped 60mV in 6s");
+    }
   }
   if (now - lastLongMs >= 10000 || longN == 0) {
     lastLongMs = now;
     longHist[longIdx] = {vFast, battState()}; longIdx = (longIdx + 1) % 180; if (longN < 180) longN++;
+    // backstop: a charging battery never slides down for minutes on end
+    if (onUsb && longN >= 21 && now - usbWhyMs > 200000) {
+      auto at = [](int back) { return longHist[(longIdx - 1 - back + 360) % 180].v; };
+      float recent = (at(0) + at(1) + at(2)) / 3, before = (at(18) + at(19) + at(20)) / 3;
+      if (before - recent > 0.03f) setUsb(false, "fell for 3 min");
+    }
   }
   if (bootChecked) {                        // log every change of what we show
     uint8_t st = battState();
