@@ -3,7 +3,7 @@
 | Qty | Part | Notes |
 |---|---|---|
 | 1 | **Waveshare ESP32-S3-Touch-LCD-1.28** | Round 240×240 touch screen with ESP32-S3, IMU and LiPo charger on board. Get the **Touch** version. |
-| 1 | **LiPo battery, 602030, 3.7 V 300 mAh** | 6 × 20 × 30 mm. Needs a lead that reaches the board's battery socket (MX1.25 2-pin). The case is sized for this cell. |
+| 1 | **LiPo battery, 602030, 3.7 V 300 mAh** | 6 × 20 × 30 mm. Needs a lead that reaches the board's battery socket (MX1.25 2-pin). The case is sized for this cell. **Check the polarity before plugging in:** sellers wire these plugs both ways round. |
 | 1 | **Mini slide switch, SPDT, SS12D00 type** | Body about 8.7 × 4 × 3.8 mm, lever about 2 × 2 mm. Spliced into the battery's red lead. |
 | 2 | **M2 heat-set inserts, 4 mm long, 3.5 mm OD** | Pressed into the front shell. |
 | 2 | **M2 × 10 mm cap screws** | Head up to 3.8 mm across. |

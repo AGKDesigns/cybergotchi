@@ -34,15 +34,24 @@ openscad -o front.stl -D part=1 fluffy_case.scad
    squeezes plastic up into the thread.
 2. **Frame ring.** Put a short piece of 1.75 mm filament in each of the two
    pin holes, then glue the ring onto the front shell.
-3. **Switch.** Cut the battery's **red** lead only (never both at once: the
+3. **Check the battery polarity first.** LiPo plugs are not wired the same
+   way by every seller, and the plug fits the socket either way round. Find
+   which pin of the board's battery socket is **+** (look for marks by the
+   socket, or check Waveshare's schematic) and make sure the **red** wire
+   will land on it. If it's the wrong way round, don't
+   plug it in: lift each tiny tab on the plug with a pin, pull the two wires
+   out, swap them and push them back until they click. Plugged in backwards,
+   the battery can get hot and the board can be damaged. If anything gets
+   warm or smells, unplug or switch off straight away.
+4. **Switch.** Cut the battery's **red** lead only (never both at once: the
    cutters would short the cell). Battery side to the switch's **middle** pin,
    board side to one **outer** pin; trim the unused pin. Heat-shrink both joints.
-4. **Board.** Front shell face down, drop the board straight in, glass into its
+5. **Board.** Front shell face down, drop the board straight in, glass into its
    recess.
-5. **Switch and battery.** The switch goes into the back shell from inside,
+6. **Switch and battery.** The switch goes into the back shell from inside,
    lever through the slot, with a dab of glue. The battery sits against the
    rail on the back wall; a little tape holds it.
-6. **Close.** The back shell's key drops in above the top edge of the board,
+7. **Close.** The back shell's key drops in above the top edge of the board,
    and two fingers plus a pad press the USB end of the board down. Three bumps
    click into the front shell; then the two M2 × 10 screws go in from the back.
    There is a fingernail slot on the left of the seam for opening it again.
@@ -110,6 +119,13 @@ numbers we used:
   battery.
 - **Battery.** 602030 (6 × 20 × 30 mm, 300 mAh) fits behind the board. Check
   the lead reaches the socket and that the plug has somewhere to go.
+- **Battery polarity. Check it before anything else.** This one nearly
+  cooked us. LiPo plugs come wired both ways round depending on the seller,
+  and the plug fits the socket either way. Red goes to **+** (check the marks
+  by the socket, or Waveshare's schematic). If yours is reversed, swap the two wires in the
+  plug housing before it ever touches the board. And if your case design
+  turns or flips the battery, make sure the leads still reach without
+  twisting the plug the wrong way.
 - **Switch.** A mini slide switch (SS12D00 type, body about 8.7 × 4 ×
   3.8 mm) spliced into the battery's red lead. A slot about 4.8 × 2.5 mm gave
   the lever room to travel. Glue it in; nothing else stops it backing out.
