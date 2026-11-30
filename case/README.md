@@ -35,10 +35,9 @@ openscad -o front.stl -D part=1 fluffy_case.scad
 2. **Frame ring.** Put a short piece of 1.75 mm filament in each of the two
    pin holes, then glue the ring onto the front shell.
 3. **Check the battery polarity first.** LiPo plugs are not wired the same
-   way by every seller, and the plug fits the socket either way round. Find
-   which pin of the board's battery socket is **+** (look for marks by the
-   socket, or check Waveshare's schematic) and make sure the **red** wire
-   will land on it. If it's the wrong way round, don't
+   way by every seller, and the plug fits the socket either way round. The board
+   has small **−** and **+** marks printed by the battery socket: make sure
+   the **red** wire will land on **+**. If it's the wrong way round, don't
    plug it in: lift each tiny tab on the plug with a pin, pull the two wires
    out, swap them and push them back until they click. Plugged in backwards,
    the battery can get hot and the board can be damaged. If anything gets
@@ -121,8 +120,8 @@ numbers we used:
   the lead reaches the socket and that the plug has somewhere to go.
 - **Battery polarity. Check it before anything else.** This one nearly
   cooked us. LiPo plugs come wired both ways round depending on the seller,
-  and the plug fits the socket either way. Red goes to **+** (check the marks
-  by the socket, or Waveshare's schematic). If yours is reversed, swap the two wires in the
+  and the plug fits the socket either way. Red goes to **+** (there are small
+  − and + marks printed by the socket). If yours is reversed, swap the two wires in the
   plug housing before it ever touches the board. And if your case design
   turns or flips the battery, make sure the leads still reach without
   twisting the plug the wrong way.

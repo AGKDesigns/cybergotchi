@@ -37,9 +37,8 @@ lose at.
    > ⚠️ **Check the battery polarity before you plug it in.** LiPo plugs are
    > not wired the same way by every seller, and the plug fits either way.
    > Plugged in backwards, the battery can get hot and the board can die.
-   > Red must go to **+** on the board's battery socket: check the marks by
-   > the socket, or Waveshare's schematic if there are none. See
-   > [the assembly steps](case/README.md#assembly).
+   > Red must go to **+**: the board has small **−** and **+** marks printed
+   > by the battery socket. See [the assembly steps](case/README.md#assembly).
 2. **Case:** print the three parts in [case/stl](case/stl) and follow
    [case/README.md](case/README.md) for assembly.
    Designing your own? [Tips from building this one](case/README.md#designing-your-own-case):
