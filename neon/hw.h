@@ -42,6 +42,7 @@ struct Input {
   bool tap = false;           // this frame: a tap ended at (tx, ty)
   int tx = 0, ty = 0;
   int swipe = 0;              // this frame: -1 left, +1 right, 0 none
+  int swipeV = 0;             // this frame: -1 up, +1 down, 0 none
   bool moved = false;         // finger moved this frame (for stroking)
 };
 Input in;
@@ -73,7 +74,7 @@ bool touchRaw(int &x, int &y) {
 }
 
 void touchUpdate() {
-  in.tap = false; in.swipe = 0; in.moved = false;
+  in.tap = false; in.swipe = 0; in.swipeV = 0; in.moved = false;
   int x, y;
   bool d = touchRaw(x, y);
   if (d) {
@@ -84,6 +85,7 @@ void touchUpdate() {
   } else if (tWas) {
     int dx = tlX - tdX, dy = tlY - tdY;
     if (abs(dx) > 50 && abs(dx) > 2 * abs(dy)) in.swipe = dx < 0 ? -1 : 1;
+    else if (abs(dy) > 50 && abs(dy) > 2 * abs(dx)) in.swipeV = dy < 0 ? -1 : 1;
     else if (abs(dx) + abs(dy) < 25 && millis() - tdMs < 600) { in.tap = true; in.tx = tdX; in.ty = tdY; }
   }
   in.down = d;
@@ -147,9 +149,24 @@ const float BAT_SCALE = 3.0f;
 float vFast = 0, vSlow = 0, savedV = 0;
 bool onUsb = false, bootChecked = false, allowSave = true;
 int lastBattPct = -1;
-uint32_t lastBatMs = 0, lastHistMs = 0, lastSaveMs = 0;
+uint32_t lastBatMs = 0, lastHistMs = 0, lastSaveMs = 0, lastLongMs = 0;
 float vHist[25]; int vHistN = 0;
-float secHist[180]; int secIdx = 0, secN = 0;          // one every 5 s
+float secHist[180]; int secIdx = 0, secN = 0;          // one a second (H command)
+
+// for the diagnostics page: what was measured, and why each guess was made
+float vRaw = 0, vNoise = 0;                             // last reading, spread of its 8 samples
+const char *usbWhy = "not decided yet";                 // the rule behind the current USB guess
+uint32_t usbWhyMs = 0;
+struct LongPt { float v; uint8_t st; };                 // st: 0 battery, 1 charging, 2 USB idle
+LongPt longHist[180]; int longIdx = 0, longN = 0;       // one every 10 s: 30 minutes
+struct PowerEvent { uint32_t ms; uint8_t st; float v; const char *why; };
+PowerEvent powerLog[6]; int powerLogN = 0;              // newest first
+uint8_t lastLoggedSt = 255;
+
+static void setUsb(bool on, const char *why) {
+  if (on == onUsb) return;
+  onUsb = on; usbWhy = why; usbWhyMs = millis();
+}
 
 int voltsToPct(float v) {
   const float p[][2] = {{3.30, 0}, {3.60, 10}, {3.70, 30}, {3.78, 50},
@@ -159,6 +176,8 @@ int voltsToPct(float v) {
     if (v < p[i][0]) return p[i - 1][1] + (v - p[i - 1][0]) / (p[i][0] - p[i - 1][0]) * (p[i][1] - p[i - 1][1]);
   return 100;
 }
+
+uint8_t battState() { return !onUsb ? 0 : vFast < 4.13f ? 1 : 2; }
 
 void batteryBegin() {
   analogReadResolution(12);
@@ -170,21 +189,23 @@ void batteryUpdate() {
   uint32_t now = millis();
   if (now - lastBatMs < 100) return;
   lastBatMs = now;
-  uint32_t mv = 0;
-  for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(BAT_ADC);
+  uint32_t mv = 0, lo = 99999, hi = 0;
+  for (int i = 0; i < 8; i++) { uint32_t r = analogReadMilliVolts(BAT_ADC); mv += r; lo = min(lo, r); hi = max(hi, r); }
   float v = mv / 8000.0f * BAT_SCALE;
+  vRaw = v; vNoise = (hi - lo) / 1000.0f * BAT_SCALE;
   if (vFast == 0) vFast = vSlow = v;
   vFast += (v - vFast) * 0.10f;
   vSlow += (v - vSlow) * 0.0017f;
 
   bool was = onUsb;
-  if (vFast - vSlow > 0.03f) onUsb = true;
-  if (vSlow - vFast > 0.05f) onUsb = false;
+  if (vFast - vSlow > 0.03f) setUsb(true, "jumped 30mV over avg");
+  if (vSlow - vFast > 0.05f) setUsb(false, "fell 50mV under avg");
   if (was && !onUsb) allowSave = true;
 
   if (!bootChecked && now > 6000) {
     bootChecked = true;
-    if (savedV > 0 && vFast > savedV + 0.08f) onUsb = true;
+    if (savedV > 0 && vFast > savedV + 0.08f) setUsb(true, "boot: 80mV over saved");
+    else if (!onUsb) { usbWhy = "boot: near saved V"; usbWhyMs = now; }
   }
   if (!onUsb && bootChecked && now - lastSaveMs > 60000) {
     lastSaveMs = now;
@@ -201,7 +222,23 @@ void batteryUpdate() {
     lastHistMs = now;
     if (vHistN < 25) vHist[vHistN++] = vFast;
     else { memmove(vHist, vHist + 1, 24 * sizeof(float)); vHist[24] = vFast; }
-    if (vHistN == 25 && vHist[24] - vHist[0] > 0.015f) onUsb = true;   // on battery it only falls
+    if (vHistN == 25 && vHist[24] - vHist[0] > 0.015f) setUsb(true, "rose 15mV in 2 min");   // on battery it only falls
+  }
+  if (now - lastLongMs >= 10000 || longN == 0) {
+    lastLongMs = now;
+    longHist[longIdx] = {vFast, battState()}; longIdx = (longIdx + 1) % 180; if (longN < 180) longN++;
+  }
+  if (bootChecked) {                        // log every change of what we show
+    uint8_t st = battState();
+    if (st != lastLoggedSt) {
+      lastLoggedSt = st;
+      memmove(powerLog + 1, powerLog, 5 * sizeof(PowerEvent));
+      powerLog[0] = {now, st, vFast, st == 1 && onUsb && usbWhyMs + 1000 < now ? "dipped under 4.13V" :
+                                     st == 2 && usbWhyMs + 1000 < now ? "rose over 4.13V" : usbWhy};
+      if (powerLogN < 6) powerLogN++;
+      static const char *NAME[] = {"BATTERY", "CHARGING", "USB IDLE"};
+      Serial.printf("power: %s at %.3fV (%s) up=%lus\n", NAME[st], vFast, powerLog[0].why, now / 1000);
+    }
   }
 }
 

@@ -1,7 +1,8 @@
 // NEON - Fluffy the cyber cat, for the tamagotchi case.
 // Waveshare ESP32-S3-Touch-LCD-1.28, 300 mAh LiPo.
 //
-// Swipe between FLUFFY, the CLOCK (with weather) and DATA RUN.
+// Swipe between FLUFFY, the CLOCK (with weather) and DATA RUN. Swipe up on
+// the clock for battery diagnostics.
 // The screen dims after a minute with no touch or movement and goes off
 // after three; touch it or pick it up to wake it.
 //
@@ -18,6 +19,7 @@
 #include "face_clock.h"
 #include "game.h"
 #include "power_popup.h"
+#include "diag.h"
 
 const int NSCREENS = 3;
 const char *NAMES[NSCREENS] = {"FLUFFY", "TIME", "DATA RUN"};
@@ -68,8 +70,16 @@ void loop() {
   if (fluffy::wantsAttention && blLevel < 255 && screen != 0) { screen = 0; switchedAt = millis(); }
   bool lit = backlightUpdate();
   if (!lit) { delay(50); return; }
-  if (blLevel < 255 && (in.down || in.tap)) { in.tap = false; in.swipe = 0; }   // first touch only wakes it
+  if (blLevel < 255 && (in.down || in.tap)) { in.tap = false; in.swipe = 0; in.swipeV = 0; }   // first touch only wakes it
   if (fluffy::mode == fluffy::PLAYING) activity();                                // tilting counts
+
+  // on the clock, swipe up for battery diagnostics; swipe down or tap to close.
+  // While it is open the screen stays on (for up to 10 minutes) so you can watch it.
+  if (screen == 1 && !diag::open && in.swipeV < 0) { diag::open = true; diag::openedAt = millis(); in.tap = false; }
+  else if (diag::open && (in.swipeV > 0 || in.tap || in.swipe || millis() - diag::openedAt > 600000)) {
+    diag::open = false; in.tap = false; in.swipe = 0;
+  }
+  if (diag::open) activity();
 
   // swipe between screens, but not in the middle of feeding, a bath or a game
   if (in.swipe && !(screen == 0 && fluffy::busy())) {
@@ -84,7 +94,8 @@ void loop() {
     if (fluffy::mode == fluffy::PLAYING) stars::draw(t);
     else fluffy::draw(t);
   } else if (screen == 1) {
-    clockface::draw(t);
+    if (diag::open) diag::draw(t);
+    else clockface::draw(t);
   } else {
     game::draw(t);
     if (game::state == game::PLAY) activity();      // tilting counts
