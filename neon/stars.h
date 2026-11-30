@@ -21,7 +21,7 @@ void start() {
 
 void draw(uint32_t t) {
   if (!running) start();
-  const int catY = 150, s = 3;           // Fluffy at 72 x 57
+  const int catY = 150;                  // Fluffy at 60% size
   bool over = t - startAt > LENGTH;
 
   if (!over) {
@@ -44,14 +44,13 @@ void draw(uint32_t t) {
       continue;
     }
     if (x.y > 200) { x.alive = false; continue; }
-    drawIcon(ICON(ICON_STAR), x.x, x.y, 3);
+    drawSpriteC(IC_STAR_S, x.x, x.y);
   }
-  Face f = t < fluffy::happyUntil ? Face{EYE_HAPPY, MOUTH_BIG, true} : Face{EYE_OPEN, MOUTH_SMILE, true};
-  drawFluffy(catX, catY, s, f, 100);
+  drawSpriteScaled(t < fluffy::happyUntil ? FL_JUMP : FL_IDLE, catX, catY + 16, 0.6f);
   fluffy::drawParts();
 
   char b[16];
-  drawIcon(ICON(ICON_STAR), 104, 30, 2);
+  drawSpriteC(IC_STAR_S, 104, 31);
   snprintf(b, sizeof b, "%d", caught);
   glowText(b, 132, 24, 2, YELLOW);
   // time left as an arc round the edge
@@ -62,7 +61,7 @@ void draw(uint32_t t) {
     uint16_t *fb = gfx->getFramebuffer();
     for (int i = 0; i < 240 * 240; i++) fb[i] = (fb[i] >> 1) & 0x7BEF;
     glowText("YAY!", 120, 84, 4, MAGENTA);
-    for (int i = 0; i < min(caught, 10); i++) drawIcon(ICON(ICON_STAR), 120 + (i - min(caught, 10) / 2.0f + 0.5f) * 18, 130, 2);
+    for (int i = 0; i < min(caught, 10); i++) drawSpriteC(IC_STAR_S, 120 + (i - min(caught, 10) / 2.0f + 0.5f) * 18, 132);
     snprintf(b, sizeof b, "%d STARS", caught);
     glowText(b, 120, 150, 2, YELLOW);
     if (t - doneAt > 3500 || (in.tap && t - doneAt > 1000)) {

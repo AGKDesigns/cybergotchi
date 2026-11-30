@@ -26,52 +26,16 @@ void drawHorizon(uint32_t t, int hy) {
 
 // ---- weather pictures --------------------------------------------------
 
-void cloud(int x, int y, uint16_t c) {
-  for (int pass = 0; pass < 2; pass++) {
-    uint16_t cc = pass ? RGB(24, 20, 56) : c;
-    int g = pass ? 0 : 2;
-    gfx->fillCircle(x - 14, y + 4, 11 + g, cc);
-    gfx->fillCircle(x + 2, y - 4, 15 + g, cc);
-    gfx->fillCircle(x + 16, y + 5, 10 + g, cc);
-    gfx->fillRoundRect(x - 25 - g, y + 2 - g, 52 + 2 * g, 15 + 2 * g, 7, cc);
-  }
-}
-
-void sun(int x, int y, uint32_t t) {
-  for (int i = 0; i < 8; i++) {
-    float a = i * 0.785f + t / 2000.0f;
-    glowLine(x + cosf(a) * 20, y + sinf(a) * 20, x + cosf(a) * 28, y + sinf(a) * 28, YELLOW);
-  }
-  glowCircle(x, y, 14, YELLOW);
-}
-
-void moon(int x, int y) {
-  glowCircle(x, y, 15, dim(YELLOW, 230));
-  gfx->fillCircle(x + 7, y - 5, 13, BG);
-  for (int i = 0; i < 3; i++) gfx->fillRect(x - 26 + i * 22, y - 18 + i * 9, 2, 2, WHITE_);
-}
-
-// WMO codes: 0 clear, 1-3 cloud, 45/48 fog, 51-67 drizzle/rain, 71-77 snow,
-// 80-82 showers, 85/86 snow showers, 95+ thunder
-void weatherIcon(int x, int y, int code, bool day, uint32_t t) {
-  if (code == 0) { if (day) sun(x, y, t); else moon(x, y); return; }
-  if (code <= 2) { if (day) sun(x - 10, y - 10, t); else moon(x - 10, y - 10); cloud(x + 4, y + 6, dim(CYAN, 220)); return; }
-  if (code == 3) { cloud(x, y, dim(CYAN, 220)); return; }
-  if (code == 45 || code == 48) {
-    for (int i = 0; i < 4; i++) glowLine(x - 26 + (i % 2) * 6, y - 12 + i * 8, x + 22 + (i % 2) * 6, y - 12 + i * 8, dim(CYAN, 180));
-    return;
-  }
-  bool snow = (code >= 71 && code <= 77) || code == 85 || code == 86;
-  cloud(x, y - 6, dim(CYAN, 220));
-  for (int i = 0; i < 4; i++) {
-    int dx = x - 18 + i * 12, ph = (t / 60 + i * 13) % 20;
-    if (snow) glowCircle(dx, y + 16 + ph, 2, WHITE_);
-    else glowLine(dx, y + 14 + ph, dx - 3, y + 20 + ph, CYAN);
-  }
-  if (code >= 95 && (t / 300) % 3 == 0) {
-    gfx->fillTriangle(x + 2, y + 6, x - 8, y + 22, x, y + 20, YELLOW);
-    gfx->fillTriangle(x, y + 18, x + 8, y + 17, x - 4, y + 34, YELLOW);
-  }
+// WMO codes: 0 clear, 1-2 some cloud, 3 overcast, 45/48 fog, 51-67 rain,
+// 71-77 snow, 80-82 showers, 85/86 snow showers, 95+ thunder
+const Sprite &weatherSprite(int code, bool day) {
+  if (code == 0) return day ? WX_SUN : WX_NIGHT;
+  if (code <= 2) return day ? WX_PARTLY : WX_NIGHT;
+  if (code == 3) return WX_CLOUDY;
+  if (code == 45 || code == 48) return WX_FOG;
+  if ((code >= 71 && code <= 77) || code == 85 || code == 86) return WX_SNOW;
+  if (code >= 95) return WX_STORM;
+  return WX_RAIN;
 }
 
 void degreesText(float v, int x, int y, int size, uint16_t c) {
@@ -122,7 +86,8 @@ void draw(uint32_t t) {
   }
 
   if (haveWx) {
-    weatherIcon(84, 150, wx.code, wx.isDay, t);
+    const Sprite &ws = weatherSprite(wx.code, wx.isDay);
+    drawSpriteC(ws, 82, 154 + (int)(sinf(t / 600.0f) * 2));
     degreesText(wx.temp, 160, 136, 4, wx.temp < 5 ? CYAN : wx.temp > 25 ? RGB(255, 140, 40) : WHITE_);
     snprintf(buf, sizeof buf, "%d / %d", (int)lroundf(wx.tmin), (int)lroundf(wx.tmax));
     textC(buf, 160, 172, 1, dim(CYAN, 200));

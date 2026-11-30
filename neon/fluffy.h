@@ -23,7 +23,7 @@ bool nightWoken = false;
 uint32_t nightWokenAt = 0;
 
 // layout
-const int CAT_CX = 120, CAT_TOP = 72, CAT_S = 5;   // 120 x 95 on screen
+const int CAT_CX = 120;
 const int PAW_X = 120, PAW_Y = 206, PAW_R = 24;
 const int MOON_X = 58, MOON_Y = 62, MOON_R = 20;
 const int MENU_Y = 118, MENU_R = 32;
@@ -119,7 +119,7 @@ void pat(int x, int y, bool burst) {
   fun = clamp100(fun + (burst ? 3 : 0.4f));
   if (burst || random(100) < 20) spawn(x, y, rnd(-0.8f, 0.8f), rnd(-2.2f, -1.2f), 45, 0);
 }
-bool onCat(int x, int y) { return abs(x - CAT_CX) < 62 && y > CAT_TOP - 5 && y < CAT_TOP + 100; }
+bool onCat(int x, int y) { return abs(x - CAT_CX) < 60 && y > 184 - 112 && y < 186; }
 bool near(int x, int y, int cx, int cy, int r) { return (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r; }
 
 void playDone(int stars);   // from the star game
@@ -149,7 +149,7 @@ void handleInput() {
       if (random(100) < 60) spawn(in.x + rnd(-8, 8), in.y + rnd(-8, 8), rnd(-0.5f, 0.5f), rnd(-1.0f, -0.3f), 60, 1);
     }
     if (clean >= 100 && now - modeAt > 1500) {
-      for (int i = 0; i < 12; i++) spawn(CAT_CX + rnd(-50, 50), CAT_TOP + rnd(0, 80), rnd(-1, 1), rnd(-1.5f, -0.2f), 40, 3);
+      for (int i = 0; i < 12; i++) spawn(CAT_CX + rnd(-50, 50), rnd(80, 170), rnd(-1, 1), rnd(-1.5f, -0.2f), 40, 3);
       setMode(NORMAL); happyUntil = now + 3000; fun = clamp100(fun + 10); save();
     }
     if (now - modeAt > 45000) setMode(NORMAL);     // gave up scrubbing
@@ -168,80 +168,43 @@ void handleInput() {
 
 // ---- drawing -----------------------------------------------------------
 
-// pixel city skyline, made once
-struct Bld { int16_t x, w, h; uint32_t seed; uint16_t c; };
-Bld blds[14]; int nB = 0;
-void makeCity() {
-  randomSeed(42);
-  int x = 0;
-  while (x < 240 && nB < 14) {
-    int w = random(16, 30), h = random(30, 80);
-    blds[nB++] = {(int16_t)x, (int16_t)w, (int16_t)h, (uint32_t)random(1 << 30), (uint16_t)(random(2) ? PURPLE : MAGENTA)};
-    x += w + random(0, 4);
-  }
-  randomSeed(esp_random());
-}
+const int CAT_BOTTOM = 184;   // where Fluffy's paws rest
 
 void drawCity(uint32_t t, bool night) {
-  const int ground = 178;
-  // stars
-  for (int i = 0; i < 26; i++) {
-    int sx = (i * 97 + 13) % 220 + 10, sy = (i * 53 + 7) % 70 + 20;
-    bool tw = ((t / 400 + i * 7) % 11) == 0;
-    gfx->fillRect(sx, sy, tw ? 2 : 1, tw ? 2 : 1, tw ? WHITE_ : dim(CYAN, 120));
-  }
-  // moon
-  gfx->fillCircle(178, 44, 11, dim(YELLOW, 200));
-  gfx->fillCircle(183, 40, 10, BG);
-  // buildings
-  for (int i = 0; i < nB; i++) {
-    Bld &b = blds[i];
-    int top = ground - b.h;
-    gfx->fillRect(b.x, top, b.w, b.h, RGB(12, 8, 32));
-    gfx->drawFastHLine(b.x, top, b.w, dim(b.c, 200));
-    gfx->drawFastVLine(b.x, top, b.h, dim(b.c, 90));
-    uint32_t s = b.seed;
-    for (int wy = top + 5; wy < ground - 4; wy += 7)
-      for (int wx = b.x + 3; wx < b.x + b.w - 3; wx += 5) {
-        s = s * 1103515245 + 12345;
-        if ((s >> 16) % 3 == 0) gfx->fillRect(wx, wy, 2, 3, (s >> 20) % 2 ? dim(CYAN, 170) : dim(MAGENTA, 170));
-      }
-    if (i % 4 == 1) {      // antenna with a blinking light
-      gfx->drawFastVLine(b.x + b.w / 2, top - 10, 10, dim(b.c, 160));
-      if ((t / 600 + i) % 2) gfx->fillRect(b.x + b.w / 2 - 1, top - 12, 3, 3, RED);
+  drawSprite(BG_CITY, 0, 0);
+  // a few stars twinkle
+  static const uint8_t TW[][2] = {{62, 30}, {150, 22}, {205, 70}, {34, 96}, {112, 52}};
+  for (int i = 0; i < 5; i++)
+    if (((t / 350) + i * 5) % 9 == 0) {
+      gfx->drawFastHLine(TW[i][0] - 2, TW[i][1], 5, WHITE_);
+      gfx->drawFastVLine(TW[i][0], TW[i][1] - 2, 5, WHITE_);
     }
-  }
-  // street
-  gfx->fillRect(0, ground, 240, 62, RGB(6, 4, 18));
-  glowLine(0, ground, 240, ground, dim(CYAN, 200));
 }
 
-Face currentFace(uint32_t t) {
-  bool blink = t > nextBlink && t < nextBlink + 140;
-  if (t > nextBlink + 140) nextBlink = t + 2200 + random(3000);
-  if (mode == SLEEPING) return {EYE_CLOSED, MOUTH_CHEW, false};
-  if (mode == EATING) return {EYE_HAPPY, ((t - modeAt) / 180) % 2 ? MOUTH_BIG : MOUTH_CHEW, true};
-  if (mode == BATH) return {clean > 70 ? EYE_HAPPY : EYE_CLOSED, MOUTH_SMILE, true};
-  if (t < lovedUntil) return {EYE_LOVE, MOUTH_BIG, true};
-  if (t < happyUntil) return {EYE_HAPPY, MOUTH_BIG, true};
-  if (food < 15 || fun < 15) return {blink ? EYE_BLINK : EYE_SAD, MOUTH_FROWN, false};
-  if (energy < 25) return {EYE_SLEEPY, (t / 1500) % 3 == 0 ? MOUTH_O : MOUTH_CHEW, false};
-  if (food < 35) return {blink ? EYE_BLINK : EYE_OPEN, MOUTH_O, false};
-  return {blink ? EYE_BLINK : EYE_OPEN, MOUTH_SMILE, fun > 60};
+const Sprite &currentSprite(uint32_t t) {
+  bool blink = t > nextBlink && t < nextBlink + 150;
+  if (t > nextBlink + 150) nextBlink = t + 2200 + random(3000);
+  if (mode == SLEEPING) return (t / 1100) % 2 ? FL_SLEEP1 : FL_SLEEP2;
+  if (mode == EATING) return ((t - modeAt) / 260) % 2 ? FL_EAT1 : FL_EAT2;
+  if (mode == BATH) return (t / 450) % 2 ? FL_BATH1 : FL_BATH2;
+  if (t < lovedUntil) return FL_LOVE;
+  if (t < happyUntil) return FL_HAPPY;
+  if (food < 15 || fun < 15) return FL_SAD;
+  if (energy < 25) return FL_SLEEPY;
+  if (food < 35) return FL_HUNGRY;
+  if (clean < 45) return blink ? FL_BLINK : FL_DIRTY;
+  if (blink) return FL_BLINK;
+  if (fun > 60 && (t / 1000) % 12 == 0) return FL_CALM;    // a contented moment now and then
+  return FL_IDLE;
 }
 
+// play and bath get a thought bubble; hungry and sleepy frames show it themselves
 void drawNeedBubble(uint32_t t) {
   Need n = need();
-  if (n == NONE) return;
-  int bx = 186, by = 78 + sinf(t / 300.0f) * 3;
-  gfx->fillCircle(160, 104, 3, dim(WHITE_, 180));
-  gfx->fillCircle(170, 96, 5, dim(WHITE_, 180));
-  gfx->fillCircle(bx, by, 22, RGB(20, 16, 48));
-  glowRing(bx, by, 22, WHITE_);
-  if (n == N_FOOD) drawIcon(ICON(ICON_FISH), bx, by, 3);
-  if (n == N_PLAY) drawIcon(ICON(ICON_BALL), bx, by, 4);
-  if (n == N_BATH) drawIcon(ICON(ICON_DUCK), bx, by, 4);
-  if (n == N_SLEEP) drawIcon(ICON(ICON_MOON), bx, by, 4);
+  if (n != N_PLAY && n != N_BATH) return;
+  int bx = 192, by = 74 + sinf(t / 300.0f) * 3;
+  drawSpriteC(IC_THOUGHT_L, bx, by);
+  drawSpriteC(n == N_PLAY ? IC_BALL_S : IC_DUCK_S, bx + 2, by - 4);
 }
 
 void drawParts() {
@@ -250,12 +213,11 @@ void drawParts() {
     p.x += p.vx; p.y += p.vy;
     int a = min(255, p.life * 8);
     switch (p.kind) {
-      case 0: drawIcon(ICON(ICON_HEART), p.x, p.y, 2, dim(MAGENTA, a)); break;
-      case 1: gfx->drawCircle(p.x, p.y, 4 + (60 - p.life) / 12, dim(CYAN, a));
-              gfx->fillRect(p.x - 2, p.y - 2, 2, 2, dim(WHITE_, a)); break;
-      case 2: gfx->setTextSize(2); gfx->setTextColor(dim(PURPLE, a)); gfx->setCursor(p.x, p.y); gfx->print("z"); break;
-      case 3: gfx->drawFastHLine(p.x - 3, p.y, 7, dim(YELLOW, a)); gfx->drawFastVLine(p.x, p.y - 3, 7, dim(YELLOW, a)); break;
-      case 4: p.vy += 0.15f; gfx->fillRect(p.x, p.y, 3, 3, dim(CYAN, a)); break;
+      case 0: drawSpriteC(IC_HEART_S, p.x, p.y, a); break;
+      case 1: drawSpriteScaled(IC_BUBBLE_S, p.x, p.y, 0.6f + (60 - p.life) / 80.0f, a); break;
+      case 2: drawSpriteC(IC_ZZZ_S, p.x, p.y, a); break;
+      case 3: drawSpriteScaled(IC_STAR_S, p.x, p.y, 0.6f, a); break;
+      case 4: p.vy += 0.15f; gfx->fillRect(p.x, p.y, 3, 3, dim(WHITE_, a)); break;
     }
     if (--p.life <= 0) parts[i--] = parts[--nParts];
   }
@@ -263,20 +225,19 @@ void drawParts() {
 
 void drawHearts() {
   int h = hearts();
-  for (int i = 0; i < 4; i++)
-    drawIcon(ICON(ICON_HEART), 96 + i * 16, 26, 2, i < h ? MAGENTA : dim(PURPLE, 90));
+  for (int i = 0; i < 4; i++) drawSpriteC(IC_HEART_S, 87 + i * 22, 22, i < h ? 255 : 55);
 }
 
 void drawButtons(uint32_t t) {
-  // paw: the menu
-  int pr = PAW_R + (need() != NONE ? (int)(sinf(t / 200.0f) * 2) : 0);
-  gfx->fillCircle(PAW_X, PAW_Y, pr, RGB(30, 10, 40));
-  glowRing(PAW_X, PAW_Y, pr, MAGENTA);
-  drawIcon(ICON(ICON_PAW), PAW_X, PAW_Y + 1, 3);
-  // moon: sleep
-  gfx->fillCircle(MOON_X, MOON_Y, MOON_R, RGB(24, 20, 10));
-  glowRing(MOON_X, MOON_Y, MOON_R, mode == SLEEPING ? WHITE_ : YELLOW);
-  drawIcon(ICON(ICON_MOON), MOON_X, MOON_Y, 3);
+  // paw: opens the menu, and pulses when Fluffy wants something
+  bool wants = need() != NONE;
+  float sc = wants ? 1.0f + 0.08f * sinf(t / 180.0f) : 1.0f;
+  if (wants) gfx->fillCircle(PAW_X, PAW_Y, 27, dim(MAGENTA, 50 + 40 * sinf(t / 180.0f)));
+  drawSpriteScaled(IC_PAW_L, PAW_X, PAW_Y, sc);
+  // moon: bedtime
+  gfx->fillCircle(MOON_X, MOON_Y, MOON_R, RGB(24, 20, 40));
+  glowRing(MOON_X, MOON_Y, MOON_R, mode == SLEEPING ? WHITE_ : dim(YELLOW, 200));
+  drawSpriteScaled(IC_MOON_L, MOON_X, MOON_Y, 0.62f);
 }
 
 void darken() {
@@ -287,53 +248,33 @@ void darken() {
 void drawMenu(uint32_t t) {
   darken();
   const uint16_t col[3] = {CYAN, MAGENTA, YELLOW};
+  const Sprite *ic[3] = {&IC_BOWL_L, &IC_BALL_L, &IC_DUCK_L};
   for (int i = 0; i < 3; i++) {
     int y = MENU_Y + sinf(t / 300.0f + i) * 3;
     gfx->fillCircle(MENU_X[i], y, MENU_R, RGB(18, 12, 40));
     glowRing(MENU_X[i], y, MENU_R, col[i]);
-    if (i == 0) drawIcon(ICON(ICON_FISH), MENU_X[i], y, 4);
-    if (i == 1) drawIcon(ICON(ICON_BALL), MENU_X[i], y, 5);
-    if (i == 2) drawIcon(ICON(ICON_DUCK), MENU_X[i], y, 5);
+    drawSpriteC(*ic[i], MENU_X[i], y);
   }
 }
 
 void drawCat(uint32_t t) {
   int bob = 0;
   if (mode == NORMAL || mode == MENU) bob = (t / 500) % 2 ? 0 : 2;
-  if (t < happyUntil) bob = -(int)(fabsf(sinf(t / 130.0f)) * 10);
-  int top = CAT_TOP + bob + (mode == SLEEPING ? 10 : 0);
+  if (t < happyUntil && mode == NORMAL) bob = -(int)(fabsf(sinf(t / 130.0f)) * 10);
   int cx = CAT_CX + (mode == NORMAL ? (int)(gravX * 4) : 0);
-  drawFluffy(cx, top, CAT_S, currentFace(t), clean, mode == SLEEPING ? dim(PURPLE, 200) : 0);
-}
-
-void drawFood(uint32_t t) {
-  uint32_t k = t - modeAt;
-  if (k < 600) drawIcon(ICON(ICON_FISH), CAT_CX, 30 + k * 100 / 600, 4);
-  else if (random(100) < 25) spawn(CAT_CX + rnd(-10, 10), CAT_TOP + 66, rnd(-1.5f, 1.5f), rnd(-2, -0.5f), 20, 4);
-}
-
-void drawTub() {
-  // a bath tub across the bottom of Fluffy
-  int y = CAT_TOP + 66;
-  gfx->fillRoundRect(42, y, 156, 44, 14, RGB(10, 30, 50));
-  gfx->drawRoundRect(42, y, 156, 44, 14, CYAN);
-  gfx->drawRoundRect(41, y - 1, 158, 46, 15, dim(CYAN, 100));
-  for (int i = 0; i < 9; i++) gfx->drawCircle(54 + i * 16, y + 2, 7 + (i % 3), dim(WHITE_, 200));
+  const Sprite &s = currentSprite(t);
+  drawSprite(s, cx - s.w / 2, CAT_BOTTOM - s.h + bob);
 }
 
 void draw(uint32_t t) {
-  if (nB == 0) makeCity();
   tick();
   handleInput();
   if (mode == PLAYING) return;            // the star game draws itself
 
-  bool night = mode == SLEEPING;
-  gfx->fillScreen(night ? RGB(2, 1, 8) : BG);
-  drawCity(t, night);
-  if (mode == SLEEPING && random(100) < 3) spawn(CAT_CX + 40, CAT_TOP + 10, 0.5f, -0.7f, 70, 2);
+  drawCity(t, mode == SLEEPING);
   drawCat(t);
-  if (mode == BATH) drawTub();
-  if (mode == EATING) drawFood(t);
+  if (mode == EATING && random(100) < 20) spawn(CAT_CX + rnd(-10, 10), CAT_BOTTOM - 40, rnd(-1.5f, 1.5f), rnd(-2, -0.5f), 20, 4);
+  if (mode == SLEEPING && random(100) < 2) spawn(CAT_CX + 40, CAT_BOTTOM - 90, 0.4f, -0.6f, 70, 2);
   drawParts();
   drawNeedBubble(t);
   drawHearts();
@@ -344,7 +285,6 @@ void draw(uint32_t t) {
     uint16_t *fb = gfx->getFramebuffer();
     for (int i = 0; i < 240 * 240; i++) fb[i] = (fb[i] >> 1) & 0x7BEF;   // lights down
   }
-  scanlines();
 }
 
 }  // namespace fluffy
