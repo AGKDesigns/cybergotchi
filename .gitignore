@@ -1,0 +1,4 @@
+# real WiFi details - copy secrets.example.h to secrets.h
+secrets.h
+build/
+.DS_Store
