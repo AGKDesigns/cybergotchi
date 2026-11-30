@@ -232,6 +232,9 @@ void clockUpdate() {
         struct tm t; time_t now = time(nullptr); localtime_r(&now, &t);
         Serial.printf("time %02d:%02d:%02d synced=%d up=%lus bat=%.2fV usb=%d chg=%d pct=%d\n",
                       t.tm_hour, t.tm_min, t.tm_sec, timeSynced, millis() / 1000, vFast, onUsb, battCharging(), battPct());
+        extern String netLog; extern volatile int wifiReason;
+        Serial.print(netLog);
+        Serial.printf("wifi reason %d, status %d\n", wifiReason, (int)WiFi.status());
       }
       n = 0;
     } else if (n < 23) buf[n++] = c;

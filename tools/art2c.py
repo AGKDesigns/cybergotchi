@@ -9,9 +9,8 @@ All Fluffy frames share one scale and one crop box so they line up.
 Also writes art/preview.png to check the result.
 """
 import sys
-from collections import deque
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "art" / "raw"
@@ -35,33 +34,29 @@ def cut_cells(img, cols, rows):
             for r in range(rows) for c in range(cols)]
 
 
-def knock_out_background(cell, thresh=55):
-    """RGBA copy with the black surround made transparent."""
+def knock_out_background(cell, thresh=55, gap=7):
+    """RGBA copy with the black surround made transparent.
+
+    The generated outlines have small gaps, so a plain flood fill from the
+    edges leaks inside and eats the dark body. Instead: thicken the bright
+    lines by `gap` pixels so the gaps close, flood fill the outside, then grow
+    that background back by the same amount, but only over dark pixels.
+    """
     rgb = cell.convert("RGB")
+    r, g, b = rgb.split()
+    brightest = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    lines = brightest.point(lambda v: 255 if v >= thresh else 0)
+    closed = lines.filter(ImageFilter.MaxFilter(2 * gap + 1))
     w, h = rgb.size
-    px = rgb.load()
-    dark = lambda x, y: max(px[x, y]) < thresh
-    seen = bytearray(w * h)
-    q = deque()
-    for x in range(w):
-        for y in (0, h - 1):
-            if dark(x, y) and not seen[y * w + x]: seen[y * w + x] = 1; q.append((x, y))
-    for y in range(h):
-        for x in (0, w - 1):
-            if dark(x, y) and not seen[y * w + x]: seen[y * w + x] = 1; q.append((x, y))
-    while q:
-        x, y = q.popleft()
-        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and dark(nx, ny):
-                seen[ny * w + nx] = 1
-                q.append((nx, ny))
+    pad = Image.new("L", (w + 2, h + 2), 0)
+    pad.paste(closed, (1, 1))
+    ImageDraw.floodfill(pad, (0, 0), 128, thresh=0)
+    outside = pad.crop((1, 1, w + 1, h + 1)).point(lambda v: 255 if v == 128 else 0)
+    grown = outside.filter(ImageFilter.MaxFilter(2 * gap + 1))
+    dark = lines.point(lambda v: 0 if v else 255)
+    background = ImageChops.multiply(grown, dark)
     out = rgb.convert("RGBA")
-    a = out.load()
-    for y in range(h):
-        for x in range(w):
-            if seen[y * w + x]:
-                r, g, b, _ = a[x, y]
-                a[x, y] = (r, g, b, 0)
+    out.putalpha(ImageChops.invert(background))
     return out
 
 
