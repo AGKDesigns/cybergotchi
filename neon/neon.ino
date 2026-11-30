@@ -1,7 +1,7 @@
 // NEON - Fluffy the cyber cat, for the tamagotchi case.
 // Waveshare ESP32-S3-Touch-LCD-1.28, 300 mAh LiPo.
 //
-// Two screens, swipe between them: FLUFFY and the CLOCK (with weather).
+// Swipe between FLUFFY, the CLOCK (with weather) and DATA RUN.
 // The screen dims after a minute with no touch or movement and goes off
 // after three; touch it or pick it up to wake it.
 //
@@ -16,9 +16,10 @@
 #include "fluffy.h"
 #include "stars.h"
 #include "face_clock.h"
+#include "game.h"
 
-const int NSCREENS = 2;
-const char *NAMES[NSCREENS] = {"FLUFFY", "TIME"};
+const int NSCREENS = 3;
+const char *NAMES[NSCREENS] = {"FLUFFY", "TIME", "DATA RUN"};
 int screen = 0;
 uint32_t switchedAt = 0;
 
@@ -27,7 +28,7 @@ void drawPager(uint32_t t) {
   if (k > 1500) return;
   int a = k < 1000 ? 255 : 255 - (k - 1000) * 255 / 500;
   for (int i = 0; i < NSCREENS; i++)
-    gfx->fillCircle(120 + (i - 0.5f) * 12, 232, i == screen ? 3 : 2, dim(i == screen ? CYAN : PURPLE, a));
+    gfx->fillCircle(120 + (i - (NSCREENS - 1) / 2.0f) * 12, 232, i == screen ? 3 : 2, dim(i == screen ? CYAN : PURPLE, a));
 }
 
 void setup() {
@@ -45,6 +46,7 @@ void setup() {
   clockBegin();
   netBegin();
   fluffy::begin();
+  game::begin();
 
   screen = prefs.getInt("screen", 0);
   if (screen < 0 || screen >= NSCREENS) screen = 0;
@@ -67,7 +69,7 @@ void loop() {
 
   // swipe between screens, but not in the middle of feeding, a bath or a game
   if (in.swipe && !(screen == 0 && fluffy::busy())) {
-    screen = (screen + 1) % NSCREENS;
+    screen = (screen + (in.swipe < 0 ? 1 : NSCREENS - 1)) % NSCREENS;
     switchedAt = millis();
     prefs.putInt("screen", screen);
     in.tap = false;
@@ -77,8 +79,11 @@ void loop() {
   if (screen == 0) {
     if (fluffy::mode == fluffy::PLAYING) stars::draw(t);
     else fluffy::draw(t);
-  } else {
+  } else if (screen == 1) {
     clockface::draw(t);
+  } else {
+    game::draw(t);
+    if (game::state == game::PLAY) activity();      // tilting counts
   }
   drawPager(t);
   gfx->flush();
