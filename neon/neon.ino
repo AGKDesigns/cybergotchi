@@ -62,6 +62,8 @@ void loop() {
   clockUpdate();
   fluffy::tick();              // Fluffy lives on while you look at the clock
 
+  // when Fluffy wakes the screen for something, show Fluffy
+  if (fluffy::wantsAttention && blLevel < 255 && screen != 0) { screen = 0; switchedAt = millis(); }
   bool lit = backlightUpdate();
   if (!lit) { delay(50); return; }
   if (blLevel < 255 && (in.down || in.tap)) { in.tap = false; in.swipe = 0; }   // first touch only wakes it

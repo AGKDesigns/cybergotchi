@@ -20,6 +20,7 @@ enum Mode { NORMAL, MENU, EATING, BATH, SLEEPING, PLAYING };
 Mode mode = NORMAL;
 uint32_t modeAt = 0, lastTick = 0, lastSave = 0, nextBlink = 0, nextMess = 0, lovedUntil = 0, happyUntil = 0;
 bool nightWoken = false;
+bool wantsAttention = false;          // a need came up: show Fluffy, not the clock
 uint32_t nightWokenAt = 0;
 
 // layout
@@ -100,6 +101,17 @@ void tick() {
   if (mode == EATING && now - modeAt > 2600) { setMode(NORMAL); happyUntil = now + 2500; }
   if (mode == MENU && now - modeAt > 8000) setMode(NORMAL);
   if (now - lastSave > 30000) save();
+
+  // a new need wakes the screen (once per need, never at night)
+  static Need lastNeed = NONE;
+  Need n = mode == NORMAL ? need() : NONE;
+  if (n != NONE && n != lastNeed && !isNight()) {
+    activity();                         // backlight back on
+    happyUntil = now + 1200;            // a little hop to say hello
+    wantsAttention = true;
+  }
+  if (n == NONE) wantsAttention = false;
+  lastNeed = n;
 }
 
 // ---- actions -----------------------------------------------------------
