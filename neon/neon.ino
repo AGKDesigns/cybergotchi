@@ -1,43 +1,33 @@
-// NEON - firmware for the tamagotchi case.
+// NEON - Fluffy the cyber cat, for the tamagotchi case.
 // Waveshare ESP32-S3-Touch-LCD-1.28, 300 mAh LiPo.
 //
-// Swipe left / right between: PET, CLOCK, HUD, GAME.
-// The screen dims after 45 s with no touch or movement and goes off at 2 min;
-// touch it or pick it up to wake it.
+// Two screens, swipe between them: FLUFFY and the CLOCK (with weather).
+// The screen dims after a minute with no touch or movement and goes off
+// after three; touch it or pick it up to wake it.
 //
-// Clock: put your WiFi in secrets.h, or send "T<unix seconds>" over serial.
-//
-// Libraries: "GFX Library for Arduino". Board: ESP32S3 Dev Module.
+// WiFi and weather location: neon/secrets.h (copy secrets.example.h).
+// Libraries: "GFX Library for Arduino". Board: ESP32S3 Dev Module,
+// 16 MB flash, PSRAM on, partition scheme app3M_fat9M_16MB.
 
 #include "hw.h"
 #include "neon_gfx.h"
+#include "net.h"
+#include "pixel.h"
+#include "fluffy.h"
+#include "stars.h"
 #include "face_clock.h"
-#include "face_hud.h"
-#include "game.h"
-#include "pet.h"
 
-const int NSCREENS = 4;
-const char *NAMES[NSCREENS] = {"BYTE", "TIME", "SYS", "DATA RUN"};
+const int NSCREENS = 2;
+const char *NAMES[NSCREENS] = {"FLUFFY", "TIME"};
 int screen = 0;
 uint32_t switchedAt = 0;
 
-void drawScreen(int s, uint32_t t) {
-  switch (s) {
-    case 0: pet::draw(t); break;
-    case 1: clockface::draw(t); break;
-    case 2: hudface::draw(t); break;
-    case 3: game::draw(t); break;
-  }
-}
-
-// page dots and the screen's name, for a moment after switching
 void drawPager(uint32_t t) {
   uint32_t k = t - switchedAt;
   if (k > 1500) return;
   int a = k < 1000 ? 255 : 255 - (k - 1000) * 255 / 500;
   for (int i = 0; i < NSCREENS; i++)
-    gfx->fillCircle(120 + (i - 1.5f) * 12, 230, i == screen ? 3 : 2, dim(i == screen ? CYAN : PURPLE, a));
-  glowText(NAMES[screen], 120, 214, 1, dim(MAGENTA, a));
+    gfx->fillCircle(120 + (i - 0.5f) * 12, 232, i == screen ? 3 : 2, dim(i == screen ? CYAN : PURPLE, a));
 }
 
 void setup() {
@@ -53,12 +43,8 @@ void setup() {
   imuBegin();
   batteryBegin();
   clockBegin();
-  game::begin();
-  pet::begin();
-
-  // a stored time is better than nothing, but it is marked as not synced
-  uint32_t saved = prefs.getULong("t", 0);
-  if (saved > 1700000000) { struct timeval tv = {(time_t)saved, 0}; settimeofday(&tv, nullptr); }
+  netBegin();
+  fluffy::begin();
 
   screen = prefs.getInt("screen", 0);
   if (screen < 0 || screen >= NSCREENS) screen = 0;
@@ -72,25 +58,31 @@ void loop() {
   imuUpdate();
   batteryUpdate();
   clockUpdate();
-  pet::tick();                 // BYTE lives on even when you are on another screen
+  fluffy::tick();              // Fluffy lives on while you look at the clock
 
   bool lit = backlightUpdate();
-  if (!lit) { delay(50); return; }       // screen off: skip drawing
+  if (!lit) { delay(50); return; }
   if (blLevel < 255 && (in.down || in.tap)) { in.tap = false; in.swipe = 0; }   // first touch only wakes it
+  if (fluffy::mode == fluffy::PLAYING) activity();                                // tilting counts
 
-  if (in.swipe) {
-    screen = (screen + (in.swipe < 0 ? 1 : NSCREENS - 1)) % NSCREENS;
+  // swipe between screens, but not in the middle of feeding, a bath or a game
+  if (in.swipe && !(screen == 0 && fluffy::busy())) {
+    screen = (screen + 1) % NSCREENS;
     switchedAt = millis();
     prefs.putInt("screen", screen);
     in.tap = false;
   }
 
   uint32_t t = millis();
-  drawScreen(screen, t);
+  if (screen == 0) {
+    if (fluffy::mode == fluffy::PLAYING) stars::draw(t);
+    else fluffy::draw(t);
+  } else {
+    clockface::draw(t);
+  }
   drawPager(t);
   gfx->flush();
 
-  // ~30 fps, a little slower on the clock to save battery
   uint32_t budget = screen == 1 ? 60 : 33;
   uint32_t took = millis() - frameStart;
   if (took < budget) delay(budget - took);

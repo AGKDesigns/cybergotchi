@@ -8,6 +8,10 @@
 #include <time.h>
 #include <sys/time.h>
 #include "secrets.h"
+#ifndef WEATHER_LAT
+#define WEATHER_LAT ""
+#define WEATHER_LON ""
+#endif
 
 #define LCD_DC   8
 #define LCD_CS   9
@@ -213,22 +217,10 @@ void setClock(time_t t) {
 
 void clockBegin() {
   setenv("TZ", TIME_ZONE, 1); tzset();
-  if (strlen(WIFI_SSID) == 0) return;
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  configTzTime(TIME_ZONE, "pool.ntp.org", "time.google.com");
 }
 
+// serial commands: T<unix seconds> sets the clock, Q prints status
 void clockUpdate() {
-  static bool wifiDone = strlen(WIFI_SSID) == 0;
-  if (!wifiDone) {
-    time_t now = time(nullptr);
-    if (now > 1700000000) { timeSynced = true; prefs.putULong("t", (uint32_t)now); }
-    if (timeSynced || millis() > 20000) {        // done, or give up: radio off to save battery
-      WiFi.disconnect(true); WiFi.mode(WIFI_OFF);
-      wifiDone = true;
-    }
-  }
   // serial: T<unix seconds>
   static char buf[24]; static int n = 0;
   while (Serial.available()) {
@@ -266,7 +258,7 @@ bool backlightUpdate() {      // returns false when the screen is off
   if (fabsf(accX - lastAx) + fabsf(accY - lastAy) > 0.12f) activity();
   lastAx = accX; lastAy = accY;
   uint32_t idle = millis() - lastActivityMs;
-  uint8_t want = idle < 45000 ? 255 : idle < 120000 ? 40 : 0;
+  uint8_t want = idle < 60000 ? 255 : idle < 180000 ? 40 : 0;
   if (want != blLevel) {
     // ease toward the target
     blLevel = want > blLevel ? want : max((int)want, blLevel - 8);

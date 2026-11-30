@@ -3,3 +3,8 @@
 #pragma once
 #define WIFI_SSID ""
 #define WIFI_PASS ""
+
+// Where you are, for the weather (decimal degrees, e.g. "35.68" / "139.76").
+// Leave empty to hide the weather.
+#define WEATHER_LAT ""
+#define WEATHER_LON ""
