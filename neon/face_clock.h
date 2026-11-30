@@ -97,6 +97,11 @@ void draw(uint32_t t) {
   }
 
   batteryBadge(120, 206);
+  {   // small power readout under the battery, for grown-ups
+    char pb[20];
+    snprintf(pb, sizeof pb, "%.2fV %s", vFast, battCharging() ? "CHG" : onUsb ? "USB" : "BAT");
+    textC(pb, 120, 220, 1, dim(WHITE_, 170));
+  }
   scanlines();
 
   if (t > nextGlitch) { glitchFrames = 3; nextGlitch = t + 7000 + random(8000); }
