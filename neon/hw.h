@@ -250,6 +250,7 @@ int  battPct() { return onUsb ? (lastBattPct >= 0 ? lastBattPct : 100) : voltsTo
 // board loses power, which includes being plugged into the Mac.
 
 bool timeSynced = false;
+bool serialDiag = false;          // D over serial: toggle the diagnostics page
 
 void setClock(time_t t) {
   struct timeval tv = {t, 0};
@@ -274,6 +275,11 @@ void clockUpdate() {
       if (n == 1 && buf[0] == 'H') {
         for (int i = 0; i < secN; i++) Serial.printf("%.3f%c", secHist[(secIdx - secN + i + 180) % 180], i % 10 == 9 ? '\n' : ' ');
         Serial.println();
+      }
+      if (n == 1 && buf[0] == 'D') serialDiag = true;
+      if (n == 1 && buf[0] == 'S') {          // screenshot: the last frame, raw RGB565
+        Serial.print("SHOT\n"); Serial.flush();
+        Serial.write((const uint8_t *)gfx->getFramebuffer(), 240 * 240 * 2); Serial.flush();
       }
       if (n == 1 && buf[0] == 'Q') {
         struct tm t; time_t now = time(nullptr); localtime_r(&now, &t);

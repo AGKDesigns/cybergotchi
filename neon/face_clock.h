@@ -71,19 +71,24 @@ void draw(uint32_t t) {
   static const char *MON[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
   if (ok) snprintf(buf, sizeof buf, "%s %02d %s", DAY[tm.tm_wday], tm.tm_mday, MON[tm.tm_mon]);
   else snprintf(buf, sizeof buf, netBusy ? "SYNCING..." : "NO TIME YET");
-  glowText(buf, 120, 24, 2, ok ? MAGENTA : YELLOW);
+  glowText(buf, 120, 36, 2, ok ? MAGENTA : YELLOW);
 
-  // HH:MM
-  const int w = 32, h = 58, th = 7, y = haveWx ? 46 : 62;
-  int hh = ok ? tm.tm_hour : -1, mm = ok ? tm.tm_min : -1;
-  segDigit(30,  y, hh < 0 ? -1 : hh / 10, w, h, th, c);
-  segDigit(68,  y, hh < 0 ? -1 : hh % 10, w, h, th, c);
-  segDigit(140, y, mm < 0 ? -1 : mm / 10, w, h, th, c);
-  segDigit(178, y, mm < 0 ? -1 : mm % 10, w, h, th, c);
+  // 12-hour time, kept inside the seconds ring: 3:05 or 10:05, with AM/PM
+  // tucked under the colon
+  const int w = 30, h = 54, th = 7, y = haveWx ? 58 : 68;
+  int hh = -1, mm = -1;
+  if (ok) { hh = tm.tm_hour % 12; if (hh == 0) hh = 12; mm = tm.tm_min; }
+  bool two = hh >= 10 || hh < 0;
+  int cx = two ? 120 : 103;                       // centre of the colon gap
+  if (two) segDigit(cx - 80, y, hh < 0 ? -1 : hh / 10, w, h, th, c);
+  segDigit(cx - 46, y, hh < 0 ? -1 : hh % 10, w, h, th, c);
+  segDigit(cx + 16, y, mm < 0 ? -1 : mm / 10, w, h, th, c);
+  segDigit(cx + 50, y, mm < 0 ? -1 : mm % 10, w, h, th, c);
   if (!ok || (t / 500) % 2 == 0) {
-    glowCircle(120, y + 17, 3, MAGENTA);
-    glowCircle(120, y + 41, 3, MAGENTA);
+    glowCircle(cx, y + 12, 3, MAGENTA);
+    glowCircle(cx, y + 28, 3, MAGENTA);
   }
+  if (ok) textC(tm.tm_hour < 12 ? "AM" : "PM", cx, y + 39, 2, dim(MAGENTA, 230));
 
   if (haveWx) {
     const Sprite &ws = weatherSprite(wx.code, wx.isDay);

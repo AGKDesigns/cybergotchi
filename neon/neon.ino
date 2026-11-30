@@ -75,6 +75,7 @@ void loop() {
 
   // on the clock, swipe up for battery diagnostics; swipe down or tap to close.
   // While it is open the screen stays on (for up to 10 minutes) so you can watch it.
+  if (serialDiag) { serialDiag = false; screen = 1; if (diag::open) in.swipeV = 1; else in.swipeV = -1; }
   if (screen == 1 && !diag::open && in.swipeV < 0) { diag::open = true; diag::openedAt = millis(); in.tap = false; }
   else if (diag::open && (in.swipeV > 0 || in.tap || in.swipe || millis() - diag::openedAt > 600000)) {
     diag::open = false; in.tap = false; in.swipe = 0;
